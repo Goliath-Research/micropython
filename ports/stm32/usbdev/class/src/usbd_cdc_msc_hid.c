@@ -888,12 +888,19 @@ static uint8_t USBD_CDC_MSC_HID_Setup(USBD_HandleTypeDef *pdev, USBD_SetupReqTyp
         case USB_REQ_TYPE_CLASS:
             if (recipient == USBD_MODE_CDC) {
                 if (req->wLength) {
+                    // The data stage must fit in ctl_packet_buf
                     if (req->bmRequest & 0x80) {
                         // device-to-host request
-                        usbd_cdc_control(cdc, req->bRequest, (uint8_t*)cdc->ctl_packet_buf, req->wLength);
-                        USBD_CtlSendData(pdev, (uint8_t*)cdc->ctl_packet_buf, req->wLength);
+                        uint16_t len = usbd_cdc_control_in(cdc, req->bRequest, (uint8_t*)cdc->ctl_packet_buf, sizeof(cdc->ctl_packet_buf));
+                        len = MIN(len, sizeof(cdc->ctl_packet_buf));
+                        len = MIN(len, req->wLength);
+                        USBD_CtlSendData(pdev, (uint8_t*)cdc->ctl_packet_buf, len);
                     } else {
                         // host-to-device request
+                        if (req->wLength > sizeof(cdc->ctl_packet_buf)) {
+                            USBD_CtlError(pdev, req);
+                            return USBD_FAIL;
+                        }
                         cdc->cur_request = req->bRequest;
                         cdc->cur_length = req->wLength;
                         USBD_CtlPrepareRx(pdev, (uint8_t*)cdc->ctl_packet_buf, req->wLength);
