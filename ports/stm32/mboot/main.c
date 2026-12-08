@@ -912,6 +912,9 @@ static void dfu_process(void) {
 static int dfu_handle_tx(int cmd, int arg, int len, uint8_t *buf, int max_len) {
     if (cmd == DFU_UPLOAD) {
         if (arg >= 2) {
+            if (len > max_len) {
+                len = max_len;
+            }
             dfu_context.cmd = DFU_CMD_UPLOAD;
             uint32_t addr = (arg - 2) * max_len + dfu_context.addr;
             do_read(addr, len, buf);
@@ -1147,6 +1150,9 @@ static uint8_t pyb_usbdd_Setup(USBD_HandleTypeDef *pdev, USBD_SetupReqTypedef *r
         if (req->wLength == 0) {
             // no data, process command straight away
             dfu_handle_rx(self->bRequest, self->wValue, 0, NULL);
+        } else if (req->wLength > sizeof(self->rx_buf)) {
+            USBD_CtlError(pdev, req);
+            return USBD_FAIL;
         } else {
             // have data, prepare to receive it
             USBD_CtlPrepareRx(pdev, self->rx_buf, req->wLength);

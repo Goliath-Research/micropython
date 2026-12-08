@@ -124,15 +124,7 @@ int8_t usbd_cdc_control(usbd_cdc_state_t *cdc_in, uint8_t cmd, uint8_t *pbuf, ui
             /* Add your code here */
             break;
 
-        case CDC_GET_ENCAPSULATED_RESPONSE:
-            /* Add your code here */
-            break;
-
         case CDC_SET_COMM_FEATURE:
-            /* Add your code here */
-            break;
-
-        case CDC_GET_COMM_FEATURE:
             /* Add your code here */
             break;
 
@@ -142,16 +134,6 @@ int8_t usbd_cdc_control(usbd_cdc_state_t *cdc_in, uint8_t cmd, uint8_t *pbuf, ui
 
         case CDC_SET_LINE_CODING:
             cdc->bitrate = *((uint32_t *)pbuf);
-            break;
-
-        case CDC_GET_LINE_CODING:
-            pbuf[0] = (uint8_t)(cdc->bitrate);
-            pbuf[1] = (uint8_t)(cdc->bitrate >> 8);
-            pbuf[2] = (uint8_t)(cdc->bitrate >> 16);
-            pbuf[3] = (uint8_t)(cdc->bitrate >> 24);
-            pbuf[4] = 0; // stop bits (1)
-            pbuf[5] = 0; // parity (none)
-            pbuf[6] = 8; // number of bits (8)
             break;
 
         case CDC_SET_CONTROL_LINE_STATE: {
@@ -188,6 +170,34 @@ int8_t usbd_cdc_control(usbd_cdc_state_t *cdc_in, uint8_t cmd, uint8_t *pbuf, ui
     }
 
     return USBD_OK;
+}
+
+// Fill in the data for a device-to-host CDC class request
+// cmd: command code
+// pbuf: buffer to write the response into
+// max_len: size of pbuf (in bytes)
+// Returns the number of bytes written to pbuf
+uint16_t usbd_cdc_control_in(usbd_cdc_state_t *cdc_in, uint8_t cmd, uint8_t *pbuf, uint16_t max_len) {
+    usbd_cdc_itf_t *cdc = (usbd_cdc_itf_t *)cdc_in;
+
+    switch (cmd) {
+        case CDC_GET_LINE_CODING:
+            if (max_len < 7) {
+                return 0;
+            }
+            pbuf[0] = (uint8_t)(cdc->bitrate);
+            pbuf[1] = (uint8_t)(cdc->bitrate >> 8);
+            pbuf[2] = (uint8_t)(cdc->bitrate >> 16);
+            pbuf[3] = (uint8_t)(cdc->bitrate >> 24);
+            pbuf[4] = 0; // stop bits (1)
+            pbuf[5] = 0; // parity (none)
+            pbuf[6] = 8; // number of bits (8)
+            return 7;
+
+        default:
+            // CDC_GET_ENCAPSULATED_RESPONSE and CDC_GET_COMM_FEATURE have no data
+            return 0;
+    }
 }
 
 static inline uint16_t usbd_cdc_tx_buffer_mask(uint16_t val) {
